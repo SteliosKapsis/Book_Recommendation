@@ -1,0 +1,10 @@
+Django>=5.0
+djangorestframework
+pandas
+psycopg2-binary>=2.9
+scikit-fuzzy
+scipy
+packaging
+networkx
+djangorestframework-simplejwt 
+django-cors-headers
