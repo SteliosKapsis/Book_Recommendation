@@ -8,7 +8,7 @@ from catalog.models import (
     UserProfile, UserPreferredTag, UserSeedBook, UserPreferredAuthor
 )
 
-TOP_N = 30
+TOP_N = 100
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
@@ -60,6 +60,7 @@ def onboard_submit(request):
     prof.w_popularity = float(w.get("popularity", 0.33))
     prof.w_quality    = float(w.get("quality", 0.33))
     prof.w_affinity   = float(w.get("affinity", 0.34))
+    prof.onboarded    = True
     prof.save()
 
     # Clear previous choices (idempotent)
@@ -86,3 +87,12 @@ def onboard_submit(request):
         UserSeedBook.objects.get_or_create(user_id=gb_id, book_id=int(bid))
 
     return Response({"ok": True})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def onboarding_status(request):
+    gb_id = request.user.gb_link.gbuser_id
+    prof = UserProfile.objects.filter(user_id=gb_id).first()
+    onboarded = getattr(prof, "onboarded", False)
+    return Response({"onboarded": onboarded})

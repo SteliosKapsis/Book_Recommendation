@@ -67,8 +67,9 @@ class UserProfile(models.Model):
     user = models.OneToOneField(GBUser, on_delete=models.CASCADE, primary_key=True)
     # sliders (0..1): πόσο βάρος να δίνουμε στο κάθε κριτήριο
     w_popularity = models.FloatField(default=0.33)
-    w_quality    = models.FloatField(default=0.33)  # mean rating weight (για fuzzy tuning)
+    w_quality    = models.FloatField(default=0.33) 
     w_affinity   = models.FloatField(default=0.34)
+    onboarded    = models.BooleanField(default=False)
 
 class UserPreferredTag(models.Model):
     user = models.ForeignKey(GBUser, on_delete=models.CASCADE)
