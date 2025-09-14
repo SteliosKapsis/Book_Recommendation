@@ -7,6 +7,8 @@ from catalog.models import (
     Tag, Book, Author, BookTag,
     UserProfile, UserPreferredTag, UserSeedBook, UserPreferredAuthor
 )
+import logging
+logger = logging.getLogger("django")
 
 TOP_N = 100
 
@@ -46,6 +48,8 @@ def onboard_submit(request):
       "weights": {"popularity":0.33, "quality":0.33, "affinity":0.34}  (optional)
     }
     """
+    logger.info("onboard_submit received: %s", request.data)
+
     # 🚩 read GBUser id from the JWT-mapped link
     link = getattr(request.user, "gb_link", None)
     if not link:

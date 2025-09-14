@@ -1,15 +1,16 @@
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from catalog.models import Book, UserProfile, UserPreferredTag, BookTag
+from catalog.models import Book, UserProfile
 from catalog.reco.fuzzy import score as fuzzy_score_fn
 from catalog.reco.affinity import bulk_affinity_new_user
+from catalog.reco.collab import bulk_collaborative_scores
 
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def recommend(request):
     """
-    /api/recommend - OPTIMIZED VERSION
+    /api/recommend - HYBRID FUZZY + COLLABORATIVE
     """
     # --- Resolve GBUser id ---
     link = getattr(request.user, "gb_link", None)
@@ -40,28 +41,10 @@ def recommend(request):
             blend = 0.5
     blend = max(0.0, min(1.0, blend))
 
-    # --- Candidate books ---
-    user_tags = list(
-        UserPreferredTag.objects
-        .filter(user_id=gb_id)
-        .values_list("tag_id", flat=True)
-    )
-
-    if user_tags:
-        candidate_book_ids = list(
-            BookTag.objects.filter(tag_id__in=user_tags)
-            .values_list("book_id", flat=True)
-            .distinct()
-        )
-        books_qs = Book.objects.filter(id__in=candidate_book_ids)
-    else:
-        books_qs = Book.objects.all()
-
-    # Get more candidates for better filtering
+    # --- Candidate books: ALL books, no tag filtering ---
     candidate_limit = min(1000, limit * 10)
-    
     books_qs = (
-        books_qs
+        Book.objects
         .only(
             "id",
             "title",
@@ -72,15 +55,17 @@ def recommend(request):
             "bookstat__mean_rating",
         )
         .select_related("bookstat")
-        .order_by('-ratings_count')  # Add basic ordering
+        .order_by('-ratings_count')
     )[:candidate_limit]
 
-    # Convert to list to get IDs
     books_list = list(books_qs)
     book_ids = [b.id for b in books_list]
-    
-    # BULK calculate affinities (single DB query)
+
+    # --- Affinity (content-based) ---
     affinities = bulk_affinity_new_user(gb_id, book_ids)
+
+    # --- Collaborative scores ---
+    collab_scores = bulk_collaborative_scores(gb_id, book_ids, top_n=30)
 
     # --- Weights ---
     prof = UserProfile.objects.filter(user_id=gb_id).first()
@@ -88,7 +73,6 @@ def recommend(request):
     w_qual = getattr(prof, "w_quality", 0.33) if prof else 0.33
     w_aff  = getattr(prof, "w_affinity", 0.34) if prof else 0.34
 
-    # --- Process books with pre-calculated affinities ---
     payload = []
     for b in books_list:
         st = getattr(b, "bookstat", None)
@@ -97,9 +81,11 @@ def recommend(request):
 
         pop = float(st.popularity)
         mr  = float(st.mean_rating)
-        aff = affinities.get(b.id, 0.0)  # Pre-calculated!
+        aff = affinities.get(b.id, 0.0)
+        collab = collab_scores.get(b.id, None) or mr  # fallback to mean_rating if no collab
 
-        fz = float(fuzzy_score_fn(pop, mr, aff))
+        # --- Fuzzy logic with collaborative input ---
+        fz = float(fuzzy_score_fn(pop, mr, aff, collab))
         comp = (w_pop * pop) + (w_qual * (mr / 5.0)) + (w_aff * aff)
         final = (blend * fz) + ((1.0 - blend) * comp)
 
@@ -115,6 +101,7 @@ def recommend(request):
                     "mean_rating": mr,
                     "mean_rating_norm": round(mr/5.0, 3),
                     "affinity": round(aff, 3),
+                    "collab_score": round(collab, 3) if collab else None,
                 },
                 "weights": {
                     "w_popularity": w_pop,
