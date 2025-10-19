@@ -100,3 +100,34 @@ def onboarding_status(request):
     prof = UserProfile.objects.filter(user_id=gb_id).first()
     onboarded = getattr(prof, "onboarded", False)
     return Response({"onboarded": onboarded})
+
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def onboarding_choices(request):
+    link = getattr(request.user, "gb_link", None)
+    gb_id = getattr(link, "gbuser_id", None)
+    if not gb_id:
+        return Response({"detail": "No GBUser link."}, status=400)
+
+    tags = list(
+        UserPreferredTag.objects.filter(user_id=gb_id)
+        .select_related("tag")
+        .values("tag_id", "tag__name", "weight")
+    )
+    books = list(
+        UserSeedBook.objects.filter(user_id=gb_id)
+        .select_related("book")
+        .values("book_id", "book__title", "book__small_image_url")
+    )
+    authors = list(
+        UserPreferredAuthor.objects.filter(user_id=gb_id)
+        .select_related("author")
+        .values("author_id", "author__name", "weight")
+    )
+    return Response({
+        "tags": tags,
+        "books": books,
+        "authors": authors,
+    })
