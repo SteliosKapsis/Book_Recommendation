@@ -152,7 +152,7 @@ class Command(BaseCommand):
                         work_id=work_id,
                         books_count=int(r.get("books_count") or 0),
                         isbn=isbn,
-                        isbn13=isbn13,  # CharField (not numeric!)
+                        isbn13=isbn13,  
                         original_publication_year=original_publication_year,
                         original_title=(r.get("original_title") or None),
                         title=r.get("title") or "",

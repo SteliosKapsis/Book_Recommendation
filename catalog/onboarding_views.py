@@ -50,7 +50,7 @@ def onboard_submit(request):
     """
     logger.info("onboard_submit received: %s", request.data)
 
-    # 🚩 read GBUser id from the JWT-mapped link
+    # read GBUser id from the JWT-mapped link
     link = getattr(request.user, "gb_link", None)
     if not link:
         return Response({"detail": "Account not linked to GBUser."}, status=400)
