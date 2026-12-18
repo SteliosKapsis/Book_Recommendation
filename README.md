@@ -37,9 +37,9 @@ Requires Python 3 and PostgreSQL.
 python -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
+cp .env.example .env              # then set DJANGO_SECRET_KEY and the DB credentials
 
-# Create a PostgreSQL database named "goodbooks" and set the
-# credentials in goodbooks_backend/settings.py (DATABASES)
+# Create a PostgreSQL database named "goodbooks", then:
 python manage.py migrate
 python manage.py load_goodbooks       # import the goodbooks-10k CSVs
 python manage.py compute_bookstats    # precompute popularity and mean rating
@@ -60,3 +60,5 @@ catalog/
   management/commands/       Dataset import and stats commands, plus the CSVs
 goodbooks_backend/           Django settings and URLs
 ```
+
+Configuration (secret key, debug mode, allowed hosts, database) is read from `.env`; see `.env.example`.
