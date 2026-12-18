@@ -8,3 +8,4 @@ packaging
 networkx
 djangorestframework-simplejwt 
 django-cors-headers
+python-dotenv
